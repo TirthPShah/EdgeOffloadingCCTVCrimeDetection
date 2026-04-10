@@ -1,0 +1,300 @@
+' ============================================================
+'  Edge Query Processing — UML Diagrams
+'  1. Class Diagram
+'  2. Data Flow Diagram
+'  3. ER Diagram
+' ============================================================
+
+
+' ============================================================
+'  1. CLASS DIAGRAM
+' ============================================================
+@startuml Class_Diagram
+title Edge Query Processing — Class Diagram
+
+skinparam classAttributeIconSize 0
+skinparam classFontStyle Bold
+skinparam ArrowColor #444444
+skinparam ClassBorderColor #2D6DB4
+skinparam ClassBackgroundColor #EAF2FF
+
+class Task {
+    +task_id : int
+    +camera_id : int
+    +assigned_node_id : int
+    +assigned_cloud : bool
+    +data_size : float
+    +compute_cycles : float
+    +priority : int
+    +start_time : float
+    +end_time : float
+}
+
+class Camera {
+    +camera_id : int
+    +frame_rate : int
+    --
+    +generate_task(task_id: int) : Task
+}
+
+class EdgeNode {
+    +node_id : int
+    +cpu_frequency : float
+    +queue : list[Task]
+    --
+    +add_task(task: Task) : void
+    +process_task(current_time: float) : Task
+}
+
+class CloudServer {
+    +cpu_frequency : float
+    --
+    +process_task(task: Task, current_time: float) : Task
+}
+
+class Metrics {
+    +latencies : list[float]
+    +high_priority_latencies : list[float]
+    +task_count : int
+    --
+    +record(task: Task) : void
+    +get_results() : tuple[float, float]
+}
+
+class Simulation {
+    +cameras : list[Camera]
+    +edge_nodes : list[EdgeNode]
+    +cloud : CloudServer
+    +strategy : str
+    +task_id : int
+    +metrics : Metrics
+    +completed_tasks : list[Task]
+    --
+    +run(steps: int) : tuple[float, float]
+}
+
+class Algorithms <<module>> {
+    +estimate_latency(task, node, delay) : float
+    +estimate_energy(task) : float
+    +paeo_offloading(task, edge_nodes, cloud) : Node
+    +random_offloading(task, edge_nodes, cloud) : Node
+    +greedy_offloading(task, edge_nodes, cloud) : Node
+    +choose_node(task, edge_nodes, cloud, strategy) : Node
+}
+
+class Network <<module>> {
+    +camera_to_edge_delay() : float
+    +edge_to_cloud_delay() : float
+}
+
+class DB <<module>> {
+    +create_schema() : void
+    +seed_cameras(cameras) : void
+    +seed_edge_nodes(nodes) : void
+    +seed_cloud_server(cloud) : void
+    +load_cameras() : list[Camera]
+    +load_edge_nodes() : list[EdgeNode]
+    +load_cloud_server() : CloudServer
+    +create_simulation_run(strategy, steps) : int
+    +persist_tasks(sim_id, tasks) : void
+    +persist_metrics(sim_id, ...) : void
+}
+
+class MonetDB <<database>> {
+    camera
+    edge_node
+    cloud_server
+    simulation_run
+    task
+    metrics_result
+}
+
+' Relationships
+Camera  "1"     -->  "1"     Task       : generates >
+Simulation "1"  *--  "1..*"  Camera     : owns >
+Simulation "1"  *--  "1..*"  EdgeNode   : owns >
+Simulation "1"  *--  "1"     CloudServer: owns >
+Simulation "1"  *--  "1"     Metrics    : owns >
+Simulation      ..>           Algorithms : <<uses>>
+Simulation      ..>           DB         : <<uses>>
+Algorithms      ..>           Network    : <<uses>>
+EdgeNode        ..>           Task       : processes >
+CloudServer     ..>           Task       : processes >
+Metrics         ..>           Task       : records >
+DB              ..>           MonetDB    : <<persists>>
+DB              ..>           Camera     : <<loads>>
+DB              ..>           EdgeNode   : <<loads>>
+DB              ..>           CloudServer: <<loads>>
+
+@enduml
+
+
+' ============================================================
+'  2. DATA FLOW DIAGRAM  (Level-1)
+' ============================================================
+@startuml Data_Flow_Diagram
+title Edge Query Processing — Data Flow Diagram (Level 1)
+
+skinparam ArrowColor #333333
+skinparam ComponentBorderColor #2D6DB4
+skinparam ComponentBackgroundColor #EAF2FF
+skinparam DatabaseBorderColor #B46200
+skinparam DatabaseBackgroundColor #FFF3E0
+skinparam ActorBorderColor #2E7D32
+skinparam ActorBackgroundColor #E8F5E9
+
+actor "Simulation\nController" as CTRL
+
+database "MonetDB" as MDB
+
+rectangle "DB Layer\n(db.py)" as DBLAYER {
+    component "create_schema()" as SCHEMA
+    component "seed_cameras/nodes/cloud()" as SEED
+    component "load_cameras/nodes/cloud()" as LOAD
+    component "create_simulation_run()" as NEWSIM
+    component "persist_tasks()" as PTASK
+    component "persist_metrics()" as PMET
+}
+
+rectangle "Camera" as CAM {
+    component "generate_task()" as GEN
+}
+
+rectangle "Offloading Engine\n(algorithms.py)" as ALG {
+    component "choose_node()" as CN
+    component "paeo_offloading()" as PAEO
+    component "random_offloading()" as RND
+    component "greedy_offloading()" as GRD
+}
+
+rectangle "Network Layer\n(network.py)" as NET {
+    component "camera_to_edge_delay()" as CED
+    component "edge_to_cloud_delay()" as ECD
+}
+
+rectangle "EdgeNode" as EDGE {
+    component "add_task()" as AT
+    component "process_task()" as EPT
+}
+
+rectangle "CloudServer" as CLOUD {
+    component "process_task()" as CPT
+}
+
+rectangle "Metrics" as MET {
+    component "record()" as REC
+    component "get_results()" as GR
+}
+
+database "Task Object" as TASK
+
+CTRL        -->  SCHEMA  : startup
+SCHEMA      -->  MDB    : CREATE TABLE (once)
+CTRL        -->  SEED   : seed config
+SEED        -->  MDB    : INSERT cameras/nodes/cloud
+CTRL        -->  LOAD   : load config
+MDB         -->  LOAD   : SELECT rows
+LOAD        -->  CTRL   : Camera / EdgeNode / CloudServer objects
+CTRL        -->  NEWSIM : per strategy
+NEWSIM      -->  MDB    : INSERT simulation_run
+
+CTRL        -->  CAM   : step tick
+GEN         -->  TASK  : <<Task>>
+TASK        -->  CN    : task
+CN          -->  PAEO  : strategy = paeo
+CN          -->  RND   : strategy = random
+CN          -->  GRD   : strategy = greedy
+PAEO        ..>  CED   : requests delay
+PAEO        ..>  ECD   : requests delay
+GRD         ..>  CED   : requests delay
+GRD         ..>  ECD   : requests delay
+PAEO        -->  EDGE  : selected node
+RND         -->  EDGE  : selected node (maybe)
+GRD         -->  EDGE  : selected node (maybe)
+PAEO        -->  CLOUD : cloud selected
+RND         -->  CLOUD : cloud selected (maybe)
+GRD         -->  CLOUD : cloud selected (maybe)
+EDGE        -->  AT    : enqueue task
+EPT         -->  TASK  : set start_time / end_time
+CPT         -->  TASK  : set start_time / end_time
+TASK        -->  REC   : completed task
+GR          -->  CTRL  : (avg_latency, high_priority_latency)
+
+CTRL        -->  PTASK : after run
+PTASK       -->  MDB   : INSERT task rows
+CTRL        -->  PMET  : after run
+PMET        -->  MDB   : INSERT metrics_result
+
+@enduml
+
+
+' ============================================================
+'  3. ENTITY-RELATIONSHIP DIAGRAM
+' ============================================================
+@startuml ER_Diagram
+title Edge Query Processing — Entity Relationship Diagram
+
+skinparam linetype ortho
+skinparam EntityBorderColor #2D6DB4
+skinparam EntityBackgroundColor #EAF2FF
+skinparam ArrowColor #444444
+
+entity "Camera" as Camera {
+    * camera_id : INT <<PK>>
+    --
+    frame_rate : INT
+}
+
+entity "Task" as Task {
+    * task_id : INT <<PK>>
+    --
+    # camera_id : INT <<FK>>
+    # assigned_node_id : INT <<FK>>
+    # assigned_cloud : BOOLEAN
+    data_size : FLOAT
+    compute_cycles : FLOAT
+    priority : INT
+    start_time : FLOAT
+    end_time : FLOAT
+}
+
+entity "EdgeNode" as EdgeNode {
+    * node_id : INT <<PK>>
+    --
+    cpu_frequency : FLOAT
+    queue_length : INT
+}
+
+entity "CloudServer" as CloudServer {
+    * server_id : INT <<PK>>
+    --
+    cpu_frequency : FLOAT
+}
+
+entity "Simulation" as Simulation {
+    * simulation_id : INT <<PK>>
+    --
+    strategy : VARCHAR
+    task_id_counter : INT
+}
+
+entity "Metrics" as Metrics {
+    * metrics_id : INT <<PK>>
+    --
+    # simulation_id : INT <<FK>>
+    task_count : INT
+    avg_latency : FLOAT
+    high_priority_avg_latency : FLOAT
+}
+
+' Cardinality
+Camera        ||--o{  Task        : "generates"
+Simulation    ||--|{  Camera      : "uses"
+Simulation    ||--|{  EdgeNode    : "uses"
+Simulation    ||--||  CloudServer : "uses"
+Simulation    ||--||  Metrics     : "produces"
+EdgeNode      ||--o{  Task        : "processes"
+CloudServer   ||--o{  Task        : "processes"
+Metrics       ||--o{  Task        : "records"
+
+@enduml

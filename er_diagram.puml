@@ -1,0 +1,66 @@
+@startuml ER_Diagram
+title Edge Query Processing — Entity Relationship Diagram
+
+skinparam linetype ortho
+skinparam EntityBorderColor #2D6DB4
+skinparam EntityBackgroundColor #EAF2FF
+skinparam ArrowColor #444444
+
+entity "Camera" as Camera {
+    * camera_id : INT <<PK>>
+    --
+    frame_rate : INT
+}
+
+entity "Task" as Task {
+    * task_id : INT <<PK>>
+    --
+    # camera_id : INT <<FK>>
+    # assigned_node_id : INT <<FK>>
+    # assigned_cloud : BOOLEAN
+    data_size : FLOAT
+    compute_cycles : FLOAT
+    priority : INT
+    start_time : FLOAT
+    end_time : FLOAT
+}
+
+entity "EdgeNode" as EdgeNode {
+    * node_id : INT <<PK>>
+    --
+    cpu_frequency : FLOAT
+    queue_length : INT
+}
+
+entity "CloudServer" as CloudServer {
+    * server_id : INT <<PK>>
+    --
+    cpu_frequency : FLOAT
+}
+
+entity "Simulation" as Simulation {
+    * simulation_id : INT <<PK>>
+    --
+    strategy : VARCHAR
+    task_id_counter : INT
+}
+
+entity "Metrics" as Metrics {
+    * metrics_id : INT <<PK>>
+    --
+    # simulation_id : INT <<FK>>
+    task_count : INT
+    avg_latency : FLOAT
+    high_priority_avg_latency : FLOAT
+}
+
+Camera      ||--o{  Task        : "generates"
+Simulation  ||--|{  Camera      : "uses"
+Simulation  ||--|{  EdgeNode    : "uses"
+Simulation  ||--||  CloudServer : "uses"
+Simulation  ||--||  Metrics     : "produces"
+EdgeNode    ||--o{  Task        : "processes"
+CloudServer ||--o{  Task        : "processes"
+Metrics     ||--o{  Task        : "records"
+
+@enduml

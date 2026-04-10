@@ -1,0 +1,68 @@
+@startuml Data_Flow_Diagram
+title Edge Query Processing — Data Flow Diagram (Level 1)
+
+skinparam ArrowColor #333333
+skinparam ComponentBorderColor #2D6DB4
+skinparam ComponentBackgroundColor #EAF2FF
+skinparam DatabaseBorderColor #B46200
+skinparam DatabaseBackgroundColor #FFF3E0
+skinparam ActorBorderColor #2E7D32
+skinparam ActorBackgroundColor #E8F5E9
+
+actor "Simulation\nController" as CTRL
+
+rectangle "Camera" as CAM {
+    component "generate_task()" as GEN
+}
+
+rectangle "Offloading Engine\n(algorithms.py)" as ALG {
+    component "choose_node()" as CN
+    component "paeo_offloading()" as PAEO
+    component "random_offloading()" as RND
+    component "greedy_offloading()" as GRD
+}
+
+rectangle "Network Layer\n(network.py)" as NET {
+    component "camera_to_edge_delay()" as CED
+    component "edge_to_cloud_delay()" as ECD
+}
+
+rectangle "EdgeNode" as EDGE {
+    component "add_task()" as AT
+    component "process_task()" as EPT
+}
+
+rectangle "CloudServer" as CLOUD {
+    component "process_task()" as CPT
+}
+
+rectangle "Metrics" as MET {
+    component "record()" as REC
+    component "get_results()" as GR
+}
+
+database "Task Object" as TASK
+
+CTRL  -->  CAM   : step tick
+GEN   -->  TASK  : <<Task>>
+TASK  -->  CN    : task
+CN    -->  PAEO  : strategy = paeo
+CN    -->  RND   : strategy = random
+CN    -->  GRD   : strategy = greedy
+PAEO  ..>  CED   : requests delay
+PAEO  ..>  ECD   : requests delay
+GRD   ..>  CED   : requests delay
+GRD   ..>  ECD   : requests delay
+PAEO  -->  EDGE  : selected node
+RND   -->  EDGE  : selected node (maybe)
+GRD   -->  EDGE  : selected node (maybe)
+PAEO  -->  CLOUD : cloud selected
+RND   -->  CLOUD : cloud selected (maybe)
+GRD   -->  CLOUD : cloud selected (maybe)
+EDGE  -->  AT    : enqueue task
+EPT   -->  TASK  : set start_time / end_time
+CPT   -->  TASK  : set start_time / end_time
+TASK  -->  REC   : completed task
+GR    -->  CTRL  : (avg_latency, high_priority_latency)
+
+@enduml

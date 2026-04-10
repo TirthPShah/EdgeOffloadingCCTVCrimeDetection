@@ -1,0 +1,86 @@
+@startuml Class_Diagram
+title Edge Query Processing — Class Diagram
+
+skinparam classAttributeIconSize 0
+skinparam classFontStyle Bold
+skinparam ArrowColor #444444
+skinparam ClassBorderColor #2D6DB4
+skinparam ClassBackgroundColor #EAF2FF
+
+class Task {
+    +task_id : int
+    +data_size : float
+    +compute_cycles : float
+    +priority : int
+    +start_time : float
+    +end_time : float
+}
+
+class Camera {
+    +camera_id : int
+    +frame_rate : int
+    --
+    +generate_task(task_id: int) : Task
+}
+
+class EdgeNode {
+    +node_id : int
+    +cpu_frequency : float
+    +queue : list[Task]
+    --
+    +add_task(task: Task) : void
+    +process_task(current_time: float) : Task
+}
+
+class CloudServer {
+    +cpu_frequency : float
+    --
+    +process_task(task: Task, current_time: float) : Task
+}
+
+class Metrics {
+    +latencies : list[float]
+    +high_priority_latencies : list[float]
+    +task_count : int
+    --
+    +record(task: Task) : void
+    +get_results() : tuple[float, float]
+}
+
+class Simulation {
+    +cameras : list[Camera]
+    +edge_nodes : list[EdgeNode]
+    +cloud : CloudServer
+    +strategy : str
+    +task_id : int
+    +metrics : Metrics
+    --
+    +run(steps: int) : tuple[float, float]
+}
+
+class Algorithms <<module>> {
+    +estimate_latency(task, node, delay) : float
+    +estimate_energy(task) : float
+    +paeo_offloading(task, edge_nodes, cloud) : Node
+    +random_offloading(task, edge_nodes, cloud) : Node
+    +greedy_offloading(task, edge_nodes, cloud) : Node
+    +choose_node(task, edge_nodes, cloud, strategy) : Node
+}
+
+class Network <<module>> {
+    +camera_to_edge_delay() : float
+    +edge_to_cloud_delay() : float
+}
+
+Camera  "1"     -->  "1"     Task        : generates >
+Simulation "1"  *--  "1..*"  Camera      : owns >
+Simulation "1"  *--  "1..*"  EdgeNode    : owns >
+Simulation "1"  *--  "1"     CloudServer : owns >
+Simulation "1"  *--  "1"     Metrics     : owns >
+Simulation      ..>           Algorithms  : <<uses>>
+Algorithms      ..>           Network     : <<uses>>
+EdgeNode        ..>           Task        : processes >
+CloudServer     ..>           Task        : processes >
+Metrics         ..>           Task        : records >
+
+@enduml
