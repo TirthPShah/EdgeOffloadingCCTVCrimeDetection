@@ -20,7 +20,7 @@ Typical workflow
 4. sim_id = db.create_simulation_run(strategy, steps)
 5. … run simulation …
 6. db.persist_tasks(sim_id, sim.completed_tasks)
-   db.persist_metrics(sim_id, task_count, avg_latency, high_priority_avg_latency)
+   db.persist_metrics(sim_id, task_count, results)
 """
 
 import os
@@ -51,6 +51,19 @@ def _table_exists(cur, name: str) -> bool:
     cur.execute(
         "SELECT COUNT(*) FROM sys.tables WHERE name = %s AND system = false",
         [name],
+    )
+    return cur.fetchone()[0] > 0
+
+
+def _column_exists(cur, table_name: str, column_name: str) -> bool:
+    cur.execute(
+        """
+        SELECT COUNT(*)
+        FROM sys.columns c
+        JOIN sys.tables t ON c.table_id = t.id
+        WHERE t.name = %s AND c.name = %s AND t.system = false
+        """,
+        [table_name, column_name],
     )
     return cur.fetchone()[0] > 0
 
@@ -95,6 +108,13 @@ _TABLE_DDL = {
             data_size        DOUBLE  NOT NULL,
             compute_cycles   DOUBLE  NOT NULL,
             priority         INT     NOT NULL,
+            arrival_time     DOUBLE  NOT NULL,
+            deadline         DOUBLE  NOT NULL,
+            transmission_delay DOUBLE NOT NULL,
+            queue_delay      DOUBLE  NOT NULL,
+            execution_time   DOUBLE  NOT NULL,
+            energy           DOUBLE  NOT NULL,
+            deadline_met     BOOLEAN NOT NULL,
             start_time       DOUBLE  NOT NULL,
             end_time         DOUBLE  NOT NULL,
             CONSTRAINT task_pk PRIMARY KEY (task_id, simulation_id)
@@ -107,20 +127,49 @@ _TABLE_DDL = {
             task_count                INT    NOT NULL,
             avg_latency               DOUBLE NOT NULL,
             high_priority_avg_latency DOUBLE NOT NULL,
+            avg_energy                DOUBLE NOT NULL,
+            total_energy              DOUBLE NOT NULL,
+            success_rate              DOUBLE NOT NULL,
+            high_priority_success_rate DOUBLE NOT NULL,
             CONSTRAINT metrics_result_pk PRIMARY KEY (metrics_id)
         )
     """,
 }
 
 
+_COLUMN_MIGRATIONS = {
+    "task": {
+        "arrival_time": "DOUBLE DEFAULT 0",
+        "deadline": "DOUBLE DEFAULT 0",
+        "transmission_delay": "DOUBLE DEFAULT 0",
+        "queue_delay": "DOUBLE DEFAULT 0",
+        "execution_time": "DOUBLE DEFAULT 0",
+        "energy": "DOUBLE DEFAULT 0",
+        "deadline_met": "BOOLEAN DEFAULT false",
+    },
+    "metrics_result": {
+        "avg_energy": "DOUBLE DEFAULT 0",
+        "total_energy": "DOUBLE DEFAULT 0",
+        "success_rate": "DOUBLE DEFAULT 0",
+        "high_priority_success_rate": "DOUBLE DEFAULT 0",
+    },
+}
+
+
 def create_schema():
-    """Create all tables that do not already exist."""
+    """Create all tables and add new metric columns when upgrading old DBs."""
     conn = get_connection()
     cur = conn.cursor()
     try:
         for table_name, ddl in _TABLE_DDL.items():
             if not _table_exists(cur, table_name):
                 cur.execute(ddl)
+        for table_name, columns in _COLUMN_MIGRATIONS.items():
+            for column_name, column_type in columns.items():
+                if not _column_exists(cur, table_name, column_name):
+                    cur.execute(
+                        f"ALTER TABLE {table_name} ADD COLUMN {column_name} {column_type}"
+                    )
         conn.commit()
     finally:
         cur.close()
@@ -263,6 +312,13 @@ def persist_tasks(sim_id: int, completed_tasks: list):
                 t.data_size,
                 t.compute_cycles,
                 t.priority,
+                t.arrival_time,
+                t.deadline,
+                t.transmission_delay,
+                t.queue_delay,
+                t.execution_time,
+                t.energy,
+                t.deadline_met,
                 t.start_time,
                 t.end_time,
             )
@@ -272,8 +328,10 @@ def persist_tasks(sim_id: int, completed_tasks: list):
             """
             INSERT INTO task
               (task_id, simulation_id, camera_id, assigned_node_id, assigned_cloud,
-               data_size, compute_cycles, priority, start_time, end_time)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+               data_size, compute_cycles, priority, arrival_time, deadline,
+               transmission_delay, queue_delay, execution_time, energy,
+               deadline_met, start_time, end_time)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
             """,
             rows,
         )
@@ -286,8 +344,7 @@ def persist_tasks(sim_id: int, completed_tasks: list):
 def persist_metrics(
     sim_id: int,
     task_count: int,
-    avg_latency: float,
-    high_priority_avg_latency: float,
+    results: dict,
 ):
     """Insert a metrics_result row for the completed simulation run."""
     conn = get_connection()
@@ -301,10 +358,21 @@ def persist_metrics(
             """
             INSERT INTO metrics_result
               (metrics_id, simulation_id, task_count,
-               avg_latency, high_priority_avg_latency)
-            VALUES (%s, %s, %s, %s, %s)
+               avg_latency, high_priority_avg_latency, avg_energy,
+               total_energy, success_rate, high_priority_success_rate)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
             """,
-            [metrics_id, sim_id, task_count, avg_latency, high_priority_avg_latency],
+            [
+                metrics_id,
+                sim_id,
+                task_count,
+                results["avg_latency"],
+                results["high_priority_avg_latency"],
+                results["avg_energy"],
+                results["total_energy"],
+                results["success_rate"],
+                results["high_priority_success_rate"],
+            ],
         )
         conn.commit()
     finally:

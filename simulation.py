@@ -1,5 +1,6 @@
-from algorithms import choose_node
+from algorithms import choose_node, estimate_transmission_delay
 from metrics import Metrics
+from network import camera_to_edge_delay, edge_to_cloud_delay
 
 
 class Simulation:
@@ -12,6 +13,10 @@ class Simulation:
         self.metrics = Metrics()
         self.completed_tasks = []   # accumulated for DB persistence
 
+    def _transmission_delay(self, task, assigned_cloud):
+        network_delay = edge_to_cloud_delay() if assigned_cloud else camera_to_edge_delay()
+        return estimate_transmission_delay(task, network_delay)
+
     def run(self, steps):
 
         current_time = 0
@@ -21,7 +26,7 @@ class Simulation:
 
             for cam in self.cameras:
 
-                task = cam.generate_task(self.task_id)
+                task = cam.generate_task(self.task_id, arrival_time=current_time)
                 self.task_id += 1
 
                 node = choose_node(task, self.edge_nodes, self.cloud, self.strategy)
@@ -30,13 +35,15 @@ class Simulation:
                     # EdgeNode path
                     task.assigned_node_id = node.node_id
                     task.assigned_cloud = False
+                    transmission_delay = self._transmission_delay(task, assigned_cloud=False)
                     node.add_task(task)
-                    completed_task = node.process_task(current_time)
+                    completed_task = node.process_task(current_time, transmission_delay)
                 else:
                     # CloudServer path
                     task.assigned_node_id = None
                     task.assigned_cloud = True
-                    completed_task = node.process_task(task, current_time)
+                    transmission_delay = self._transmission_delay(task, assigned_cloud=True)
+                    completed_task = node.process_task(task, current_time, transmission_delay)
 
                 if completed_task:
                     self.metrics.record(completed_task)
