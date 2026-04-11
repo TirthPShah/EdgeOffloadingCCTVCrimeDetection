@@ -6,7 +6,7 @@ class Camera:
         self.camera_id = camera_id
         self.frame_rate = frame_rate
 
-    def generate_task(self, task_id):
+    def generate_task(self, task_id, arrival_time=0):
 
         data_size = random.uniform(200000, 1000000)  # bytes
         compute_cycles = random.uniform(1e7, 2e9)
@@ -19,4 +19,11 @@ class Camera:
         else:
             priority = 3
 
-        return Task(task_id, data_size, compute_cycles, priority, camera_id=self.camera_id)
+        return Task(
+            task_id,
+            data_size,
+            compute_cycles,
+            priority,
+            camera_id=self.camera_id,
+            arrival_time=arrival_time,
+        )
