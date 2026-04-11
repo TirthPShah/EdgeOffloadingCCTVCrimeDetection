@@ -61,10 +61,14 @@ def run_experiment(num_cameras):
         print(
             "  [8] Simulation complete - "
             f"avg_latency={strategy_results['avg_latency']:.6f}s, "
+            f"avg_completion_time={strategy_results['avg_completion_time']:.6f}s, "
             f"avg_energy={strategy_results['avg_energy']:.2f}, "
             f"success_rate={strategy_results['success_rate']:.2f}%, "
             "high_priority_success_rate="
-            f"{strategy_results['high_priority_success_rate']:.2f}%"
+            f"{strategy_results['high_priority_success_rate']:.2f}%, "
+            f"edge_usage={strategy_results['edge_usage']:.2f}, "
+            f"cloud_usage={strategy_results['cloud_usage']:.2f}, "
+            f"load_imbalance={strategy_results['load_imbalance']:.2f}"
         )
 
         # ── 5. Persist results back to MonetDB ────────────────────────────────
@@ -109,8 +113,12 @@ def main():
         strategy: {
             "avg_latency": [],
             "high_priority_avg_latency": [],
+            "avg_completion_time": [],
             "avg_energy": [],
             "success_rate": [],
+            "edge_usage": [],
+            "cloud_usage": [],
+            "load_imbalance": [],
         }
         for strategy in STRATEGIES
     }
@@ -124,10 +132,14 @@ def main():
             print(
                 f"       {STRATEGY_LABELS[strategy]}: "
                 f"avg_latency={strategy_results['avg_latency']:.6f}s  "
+                f"avg_completion_time={strategy_results['avg_completion_time']:.6f}s  "
                 f"avg_energy={strategy_results['avg_energy']:.2f}  "
                 f"success_rate={strategy_results['success_rate']:.2f}%  "
                 "high_priority_success_rate="
-                f"{strategy_results['high_priority_success_rate']:.2f}%"
+                f"{strategy_results['high_priority_success_rate']:.2f}%  "
+                f"edge_usage={strategy_results['edge_usage']:.2f}  "
+                f"cloud_usage={strategy_results['cloud_usage']:.2f}  "
+                f"load_imbalance={strategy_results['load_imbalance']:.2f}"
             )
 
             for metric_key in metric_series[strategy]:
@@ -160,6 +172,34 @@ def main():
         "success_rate",
         "Success Rate (%)",
         "Success Rate vs Cameras",
+    )
+    plot_metric(
+        camera_sizes,
+        metric_series,
+        "avg_completion_time",
+        "Average Completion Time",
+        "Completion Time vs Cameras",
+    )
+    plot_metric(
+        camera_sizes,
+        metric_series,
+        "edge_usage",
+        "Edge Usage Ratio",
+        "Edge Usage vs Cameras",
+    )
+    plot_metric(
+        camera_sizes,
+        metric_series,
+        "cloud_usage",
+        "Cloud Usage Ratio",
+        "Cloud Usage vs Cameras",
+    )
+    plot_metric(
+        camera_sizes,
+        metric_series,
+        "load_imbalance",
+        "Load Imbalance",
+        "Load Imbalance vs Cameras",
     )
 
 
