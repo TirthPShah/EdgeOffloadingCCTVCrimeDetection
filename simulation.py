@@ -10,7 +10,7 @@ class Simulation:
         self.cloud = cloud
         self.strategy = strategy
         self.task_id = 0
-        self.metrics = Metrics()
+        self.metrics = Metrics(edge_node_ids=[node.node_id for node in edge_nodes])
         self.completed_tasks = []   # accumulated for DB persistence
 
     def _transmission_delay(self, task, assigned_cloud):

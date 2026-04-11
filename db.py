@@ -127,10 +127,14 @@ _TABLE_DDL = {
             task_count                INT    NOT NULL,
             avg_latency               DOUBLE NOT NULL,
             high_priority_avg_latency DOUBLE NOT NULL,
+            avg_completion_time       DOUBLE NOT NULL,
             avg_energy                DOUBLE NOT NULL,
             total_energy              DOUBLE NOT NULL,
             success_rate              DOUBLE NOT NULL,
             high_priority_success_rate DOUBLE NOT NULL,
+            edge_usage                DOUBLE NOT NULL,
+            cloud_usage               DOUBLE NOT NULL,
+            load_imbalance            DOUBLE NOT NULL,
             CONSTRAINT metrics_result_pk PRIMARY KEY (metrics_id)
         )
     """,
@@ -148,10 +152,14 @@ _COLUMN_MIGRATIONS = {
         "deadline_met": "BOOLEAN DEFAULT false",
     },
     "metrics_result": {
+        "avg_completion_time": "DOUBLE DEFAULT 0",
         "avg_energy": "DOUBLE DEFAULT 0",
         "total_energy": "DOUBLE DEFAULT 0",
         "success_rate": "DOUBLE DEFAULT 0",
         "high_priority_success_rate": "DOUBLE DEFAULT 0",
+        "edge_usage": "DOUBLE DEFAULT 0",
+        "cloud_usage": "DOUBLE DEFAULT 0",
+        "load_imbalance": "DOUBLE DEFAULT 0",
     },
 }
 
@@ -358,9 +366,10 @@ def persist_metrics(
             """
             INSERT INTO metrics_result
               (metrics_id, simulation_id, task_count,
-               avg_latency, high_priority_avg_latency, avg_energy,
-               total_energy, success_rate, high_priority_success_rate)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+               avg_latency, high_priority_avg_latency, avg_completion_time,
+               avg_energy, total_energy, success_rate, high_priority_success_rate,
+               edge_usage, cloud_usage, load_imbalance)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
             """,
             [
                 metrics_id,
@@ -368,10 +377,14 @@ def persist_metrics(
                 task_count,
                 results["avg_latency"],
                 results["high_priority_avg_latency"],
+                results["avg_completion_time"],
                 results["avg_energy"],
                 results["total_energy"],
                 results["success_rate"],
                 results["high_priority_success_rate"],
+                results["edge_usage"],
+                results["cloud_usage"],
+                results["load_imbalance"],
             ],
         )
         conn.commit()
